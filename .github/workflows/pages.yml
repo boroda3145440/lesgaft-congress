@@ -1,0 +1,43 @@
+name: Публикация программы и трансферов
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: congress-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Подготовить зашифрованную сводку
+        id: sync
+        env:
+          VIP_VOLUNTEER: ${{ secrets.VIP_VOLUNTEER }}
+          YANDEX_REGISTRY: ${{ secrets.YANDEX_REGISTRY }}
+          CONGRESS_PASSWORD: ${{ secrets.CONGRESS_PASSWORD }}
+        run: node scripts/sync.mjs
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.sync.outputs.unchanged != 'true'
+        with:
+          path: public
+      - name: Опубликовать сайт
+        if: steps.sync.outputs.unchanged != 'true'
+        id: deployment
+        uses: actions/deploy-pages@v4
