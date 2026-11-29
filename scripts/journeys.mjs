@@ -148,7 +148,7 @@ export function journeys(bytes){
     trips.push({volunteers,vip:volunteers.some(isShel),id:get('id'),way:direction==='прибытие'?'in':'out',guests:get('guests'),
       day:asDate(get('day'),epoch1904),pickup:asTime(get('pickup')),from:get('from'),to:get('to'),
       ticketDay:asDate(get('ticketDay'),epoch1904),time:asTime(get('time')),flight:get('flight'),count:get('count'),
-      vehicle:assigned?get('vehicle'):'',vehicleType:get('vehicleType'),preliminary:/предварител/i.test(get('note'))||/\d[:.]\d\d\s*[–-]/.test(get('pickup'))});
+      vehicle:assigned?get('vehicle'):'',driver:get('driver'),vehicleType:get('vehicleType'),preliminary:/предварител/i.test(get('note'))||/\d[:.]\d\d\s*[–-]/.test(get('pickup'))});
   }
   for(const trip of participantTrips(participants,trips)){
     const volunteers=trip.volunteers||forGuests(trip.guests);
