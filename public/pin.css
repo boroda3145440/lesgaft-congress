@@ -1,0 +1,119 @@
+:root {
+  --navy: #2b3990;
+  --navy-deep: #20296b;
+  --navy-ink: #171e52;
+  --slate: #646c84;
+  --accent: #f47b20;
+  --accent-deep: #d96a15;
+  --accent-soft: #fde8d7;
+  --peri: #96a6d4;
+  --mist: #ebeff8;
+  --sky: #dcebff;
+  --paper: #f8f9fc;
+  --line: #d9dfef;
+
+  --text: #20283c;
+  --shadow: 0 2px 10px rgba(30, 42, 94, .05);
+
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; } /* атрибут hidden сильнее любых display у классов */
+html { -webkit-text-size-adjust: 100%; color-scheme: light; }
+body {
+  margin: 0;
+  font: 15px/1.45 "Segoe UI", "Segoe UI Variable", system-ui, Arial, sans-serif;
+  background: var(--paper);
+  color: var(--text);
+}
+button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+
+/* ---------- шапка, как на странице КС ---------- */
+.masthead {
+  background: linear-gradient(135deg, #171e52 0%, #2b3990 62%, #3d4ca8 100%);
+  color: #fff;
+  padding: 16px 0;
+}
+.masthead .inner {
+  max-width: 1140px; margin: 0 auto; padding: 0 14px;
+  display: flex; align-items: center; gap: 16px;
+}
+.logobox {
+  flex: 0 0 auto; background: #fff; border-radius: 12px;
+  padding: 6px 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+}
+.logobox img { display: block; height: 56px; width: auto; }
+.masthead .titles { flex: 1 1 auto; min-width: 0; }
+.masthead h1 {
+  margin: 0;
+  font-family: Bahnschrift, "Segoe UI Semibold", "Segoe UI", Arial, sans-serif;
+  font-size: 22px; font-weight: 600; letter-spacing: .2px;
+}
+.masthead h1::after {
+  content: ""; display: block; width: 56px; height: 4px; border-radius: 2px;
+  background: var(--accent); margin-top: 7px;
+}
+.masthead .org { font-size: 12.5px; color: #c9d2ef; margin-top: 6px; line-height: 1.4; }
+.pin { max-width: 340px; margin: 28px auto 0; text-align: center; user-select: none; }
+.pin-title { font-size: 19px; font-weight: 700; color: var(--navy-ink); }
+.pin-dots { display: flex; justify-content: center; gap: 18px; margin: 24px 0 30px; }
+.pin-dot {
+  width: 13px; height: 13px; border-radius: 50%;
+  border: 1.5px solid var(--navy); background: transparent;
+  transition: background .12s, transform .12s;
+}
+.pin-dot.on { background: var(--navy); transform: scale(1.1); }
+.pin-dots.shake { animation: pin-shake .45s; }
+.pin-dots.shake .pin-dot { border-color: var(--accent); }
+@keyframes pin-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); } 40% { transform: translateX(10px); }
+  60% { transform: translateX(-7px); } 80% { transform: translateX(7px); }
+}
+.pin-keys {
+  display: grid; grid-template-columns: repeat(3, 76px); gap: 16px 22px;
+  justify-content: center;
+}
+.pin-key {
+  width: 76px; height: 76px; border-radius: 50%;
+  background: #fff; border: 1.5px solid var(--line); box-shadow: var(--shadow);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--navy-ink); cursor: pointer; padding: 0;
+  transition: background .1s, border-color .1s, color .1s, transform .08s;
+  -webkit-tap-highlight-color: transparent;
+}
+.pin-key:active { background: var(--navy); border-color: var(--navy); color: #fff; transform: scale(.96); }
+.pin-key:active .pin-abc { color: rgba(255, 255, 255, .8); }
+.pin-key.soft { background: transparent; border-color: transparent; box-shadow: none; color: var(--slate); font-size: 24px; }
+.pin-key.soft:active { background: var(--mist); color: var(--navy); }
+.pin-key.blank { visibility: hidden; }
+.pin-num { font-size: 30px; font-weight: 500; line-height: 1; }
+.pin-abc { font-size: 8.5px; letter-spacing: .12em; color: var(--slate); line-height: 1.25; margin-top: 3px; font-weight: 600; }
+.pin.busy .pin-key { pointer-events: none; opacity: .6; }
+@media (max-width: 360px) {
+  .pin-keys { grid-template-columns: repeat(3, 68px); gap: 12px 18px; }
+  .pin-key { width: 68px; height: 68px; }
+  .pin-num { font-size: 27px; }
+}
+
+@media (max-width: 680px) {
+  .masthead { padding: 13px 0; }
+  .masthead .inner { gap: 12px; }
+  .logobox { padding: 5px 8px; border-radius: 9px; }
+  .logobox img { height: 44px; }
+  .masthead h1 { font-size: 17.5px; }
+  .masthead h1::after { width: 46px; height: 3px; margin-top: 6px; }
+  .masthead .org { font-size: 11.5px; margin-top: 5px; }
+}
+
+.pin { padding: 0 12px 22px; }
+.pin-title { margin: 0; line-height: 1.45; }
+.pin-dots { position: relative; width: max-content; margin-inline: auto; }
+.pin-dots input { position: absolute; inset: -8px 0; width: 100%; height: calc(100% + 16px); opacity: 0; font-size: 16px; }
+.pin-dots:focus-within, .pin-key:focus-visible { outline: 2px solid var(--navy); outline-offset: 5px; border-radius: 18px; }
+.pin-key:focus-visible { border-radius: 50%; }
+.pin-key { touch-action: manipulation; }
+@media (prefers-reduced-motion: reduce) {
+  .pin-dot, .pin-key { transition: none; }
+  .pin-dots.shake { animation: none; }
+}
