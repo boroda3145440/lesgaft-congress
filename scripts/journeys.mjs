@@ -1,6 +1,6 @@
 import sax from './vendor/sax.cjs';
 import fflate from './vendor/fflate.cjs';
-function taxiTasks(workbook, ordered) {
+function participantTrips(workbook, ordered) {
   const {rows,epoch1904}=workbook;
   const idx=rows.findIndex(r=>r.some(v=>clean(v)==='ФИО'));
   if(idx<1)throw Error('Не найдены заголовки листа участников');
@@ -13,27 +13,31 @@ function taxiTasks(workbook, ordered) {
     const incoming=way==='in';
     const start=groups.indexOf(incoming?'прибытие':'отъезд');
     const end=groups.findIndex((v,i)=>i>start&&v);
-    if(start<0||end<0||name<0)throw Error('Изменились колонки такси');
+    if(start<0||end<0||name<0)throw Error('Изменились колонки поездок участников');
     const at=label=>{const offset=columns.slice(start,end).indexOf(label);if(offset<0)throw Error('Нет колонки '+label);return start+offset;};
     const flag=at('трансфер'), date=at(incoming?'дата прибытия':'дата отъезда');
     const tm=at(incoming?'время прибытия':'время отъезда');
     const place=at(incoming?'место прибытия (вокзал / аэропорт)':'место отъезда (вокзал / аэропорт)');
     const flightCol=at('рейс / поезд, вагон, место'),pickupCol=at('время подачи авто');
     const pickupDay=incoming?date:at('дата подачи авто');
+    const vehicleCol=at('авто (номер, водитель, телефон)');
     for(const row of rows.slice(idx+1)){
       const guest=clean(row[name]), mark=normalized(row[flag]);
-      if(!guest||!/^такси(?:$|[ ,(])/.test(mark)||orderedGuests.has(way+'|'+normalized(guest)))continue;
+      const personalCar=clean(row[vehicleCol]).match(/^личное авто(?:\s*·\s*(.+))?$/iu);
+      const taxi=!personalCar && /^такси(?:$|[ ,(])/.test(mark);
+      if(!guest||(!taxi&&!personalCar)||orderedGuests.has(way+'|'+normalized(guest)))continue;
       const ticketDay=asDate(row[date],epoch1904), time=asTime(row[tm]);
       const pick=asTime(row[pickupCol]), pickup=/^\d{1,2}:\d{2}/.test(pick)?pick:'';
       const day=asDate(row[pickupDay],epoch1904)||ticketDay;
       const call=/звон/.test(normalized(row[pickupCol])+' '+normalized(row[pickupDay]));
       const notes=clean(row[note]), optional=/по возможности|если получится/i.test(notes);
       const station=clean(row[place]), lodging=clean(row[hotel]), flight=clean(row[flightCol]);
-      const request={taxi:true,way,id:'',guests:guest,day,pickup,ticketDay,time,flight,
-        from:incoming?station:lodging,to:incoming?lodging:station,vehicle:'',vehicleType:'Такси',count:1,optional,call};
+      const request={taxi,personal:Boolean(personalCar),way,id:'',guests:guest,day,pickup,ticketDay,time,flight,
+        from:incoming?station:lodging,to:incoming?lodging:station,vehicle:'',vehicleType:taxi?'Такси':'Личное авто',count:1,optional,call};
+      if(personalCar?.[1])request.volunteers=volunteerNames(personalCar[1]);
       // A shared instruction and matching journey details are both required to combine passengers.
       const instruction=notes.split(/[.!?]/).find(sentence=>/вместе/i.test(sentence));
-      const key=JSON.stringify([way,day,time,pickup,flight,station,lodging,optional,call,instruction?normalized(instruction):guest]);
+      const key=JSON.stringify([request.vehicleType,request.volunteers,way,day,time,pickup,flight,station,lodging,optional,call,instruction?normalized(instruction):guest]);
       const existing=grouped.get(key);
       if(existing){existing.guests+='\n'+guest;existing.count+=1;}else grouped.set(key,request);
     }
@@ -85,6 +89,10 @@ function readSheetRows(bytes, sheetName) {
 }
 const clean = s => String(s??'').trim().replace(/\u2014/g,'–');
 const normalized = s => clean(s).toLowerCase().replace(/ё/g,'е');
+function volunteerNames(value) {
+  return clean(value).split(/[;,\n/]+/).map(name=>name.trim()).filter(name=>
+    name && /^[\p{L}.\s-]+$/u.test(name) && !/^(?:не будет|нет|не назначен[аы]?|не указан[аы]?|уточняется|не требуется|[-–])$/i.test(name));
+}
 function asDate(value, epoch1904) {
   const s=clean(value);
   if(!s)return '';
@@ -122,8 +130,12 @@ export function journeys(bytes){
   const cols=participants.rows[headings].map(normalized);
   const guestCol=cols.indexOf('фио'),volCol=cols.indexOf('закрепленный волонтер');
   const isShel=(value)=>normalized(value).split(/[\s,;/]+/).includes(normalized(process.env.VIP_VOLUNTEER));
-  const guests=new Set(participants.rows.slice(headings+1).filter(row=>isShel(row[volCol])).map(row=>normalized(row[guestCol])));
-  const hasGuest=names=>names.split(/\r?\n/).some(name=>guests.has(normalized(name)));
+  const byGuest=new Map();
+  for(const row of participants.rows.slice(headings+1)){
+    const guest=normalized(row[guestCol]);
+    if(guest)byGuest.set(guest,[...(byGuest.get(guest)||[]),...volunteerNames(row[volCol])]);
+  }
+  const forGuests=names=>[...new Set(names.split(/\r?\n/).flatMap(name=>byGuest.get(normalized(name))||[]))];
   const trips=[];
   for(const row of rows.slice(header+1)){
     const get=k=>clean(row[index[k]]);
@@ -132,12 +144,17 @@ export function journeys(bytes){
     const assigned=/[а-яa-z]\s*\d{3}\s*[а-яa-z]{2}\s*\d{2,3}/i.test(car) || Boolean(car && get('driver') && !/заказ|уточ|ожида/.test(car));
     const ordered=/^заказан[аоы]?(?:\s|$)/.test(state)||/^заказан[аоы]?(?:\s|$)/.test(car);
     if(!ordered&&!assigned)continue;
-    trips.push({vip:get('volunteer')?isShel(get('volunteer')):hasGuest(get('guests')),id:get('id'),way:direction==='прибытие'?'in':'out',guests:get('guests'),
+    const volunteers=get('volunteer')?volunteerNames(get('volunteer')):forGuests(get('guests'));
+    trips.push({volunteers,vip:volunteers.some(isShel),id:get('id'),way:direction==='прибытие'?'in':'out',guests:get('guests'),
       day:asDate(get('day'),epoch1904),pickup:asTime(get('pickup')),from:get('from'),to:get('to'),
       ticketDay:asDate(get('ticketDay'),epoch1904),time:asTime(get('time')),flight:get('flight'),count:get('count'),
       vehicle:assigned?get('vehicle'):'',vehicleType:get('vehicleType'),preliminary:/предварител/i.test(get('note'))||/\d[:.]\d\d\s*[–-]/.test(get('pickup'))});
   }
-  for(const taxi of taxiTasks(participants,trips))trips.push({...taxi,vip:hasGuest(taxi.guests)});
-  return trips.sort((a,b)=>(a.day||'9999').localeCompare(b.day||'9999')||(a.pickup||(a.taxi?a.time:'')||'99').localeCompare(b.pickup||(b.taxi?b.time:'')||'99')||Number(a.id)-Number(b.id));
+  for(const trip of participantTrips(participants,trips)){
+    const volunteers=trip.volunteers||forGuests(trip.guests);
+    trips.push({...trip,volunteers,vip:volunteers.some(isShel)});
+  }
+  const clock=trip=>trip.pickup||((trip.taxi||trip.personal)&&trip.time)||'99';
+  return trips.sort((a,b)=>(a.day||'9999').localeCompare(b.day||'9999')||clock(a).localeCompare(clock(b))||Number(a.id)-Number(b.id));
 }
 
