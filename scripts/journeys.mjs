@@ -143,12 +143,13 @@ export function journeys(bytes){
     if(!['прибытие','отъезд'].includes(direction)||!get('guests')||/не нуж|сняти|снят|отмен|такси|самостоят/.test(state+' '+car))continue;
     const assigned=/[а-яa-z]\s*\d{3}\s*[а-яa-z]{2}\s*\d{2,3}/i.test(car) || Boolean(car && get('driver') && !/заказ|уточ|ожида/.test(car));
     const ordered=/^заказан[аоы]?(?:\s|$)/.test(state)||/^заказан[аоы]?(?:\s|$)/.test(car);
-    if(!ordered&&!assigned)continue;
+    const requested=car==='в заявке интерсервису'||state==='в заявке интерсервису';
+    if(!ordered&&!assigned&&!requested)continue;
     const volunteers=get('volunteer')?volunteerNames(get('volunteer')):forGuests(get('guests'));
     trips.push({volunteers,vip:volunteers.some(isShel),id:get('id'),way:direction==='прибытие'?'in':'out',guests:get('guests'),
       day:asDate(get('day'),epoch1904),pickup:asTime(get('pickup')),from:get('from'),to:get('to'),
       ticketDay:asDate(get('ticketDay'),epoch1904),time:asTime(get('time')),flight:get('flight'),count:get('count'),
-      vehicle:assigned?get('vehicle'):'',driver:get('driver'),vehicleType:get('vehicleType'),preliminary:/предварител/i.test(get('note'))||/\d[:.]\d\d\s*[–-]/.test(get('pickup'))});
+      vehicle:assigned?get('vehicle'):'',driver:get('driver'),vehicleType:get('vehicleType'),preliminary:requested||/предварител/i.test(get('note'))||/\d[:.]\d\d\s*[–-]/.test(get('pickup'))});
   }
   for(const trip of participantTrips(participants,trips)){
     const volunteers=trip.volunteers||forGuests(trip.guests);
