@@ -118,7 +118,7 @@ const columns={
   driver:'Водитель (ФИО, телефон)',vehicleType:'Тип ТС по числу пассажиров',
   volunteer:'Волонтёр',state:'Статус трансфера',ticketDay:'Дата по билету / письму',note:'Комментарий'
 };
-export function journeys(bytes){
+export function readRegistry(bytes){
   const {rows,epoch1904}=readSheetRows(bytes,'Трансферы');
   const header=rows.findIndex(row=>row.some(c=>normalized(c)===normalized(columns.guests)));
   if(header<0) throw Error('Изменились заголовки книги');
@@ -137,9 +137,18 @@ export function journeys(bytes){
   }
   const forGuests=names=>[...new Set(names.split(/\r?\n/).flatMap(name=>byGuest.get(normalized(name))||[]))];
   const trips=[];
+  const buses=[];
   for(const row of rows.slice(header+1)){
     const get=k=>clean(row[index[k]]);
     const state=normalized(get('state')), car=normalized(get('vehicle')), direction=normalized(get('way'));
+    if(direction === 'автобус'){
+      const day=asDate(get('day'),epoch1904);
+      if(day && get('driver') && !/отмен|снят/.test(state)){
+        buses.push({day, pickup:asTime(get('pickup')), vehicleType:get('vehicleType'),
+          vehicle:get('vehicle'), driver:get('driver'), from:get('from')});
+      }
+      continue;
+    }
     if(!['прибытие','отъезд'].includes(direction)||!get('guests')||/не нуж|сняти|снят|отмен|такси|самостоят/.test(state+' '+car))continue;
     const assigned=/[а-яa-z]\s*\d{3}\s*[а-яa-z]{2}\s*\d{2,3}/i.test(car) || Boolean(car && get('driver') && !/заказ|уточ|ожида/.test(car));
     const ordered=/^заказан[аоы]?(?:\s|$)/.test(state)||/^заказан[аоы]?(?:\s|$)/.test(car);
@@ -156,6 +165,10 @@ export function journeys(bytes){
     trips.push({...trip,volunteers,vip:volunteers.some(isShel)});
   }
   const clock=trip=>trip.pickup||((trip.taxi||trip.personal)&&trip.time)||'99';
-  return trips.sort((a,b)=>(a.day||'9999').localeCompare(b.day||'9999')||clock(a).localeCompare(clock(b))||Number(a.id)-Number(b.id));
+  trips.sort((a,b)=>(a.day||'9999').localeCompare(b.day||'9999')||clock(a).localeCompare(clock(b))||Number(a.id)-Number(b.id));
+  return {trips,buses};
 }
 
+export function journeys(bytes){
+  return readRegistry(bytes).trips;
+}
