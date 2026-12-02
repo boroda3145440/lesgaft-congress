@@ -3,7 +3,7 @@
   const params=new URLSearchParams(location.search);
   const portal=new URL('../lesgaft-seating/',location.href);
   const embedded=window.parent!==window&&params.has('embedded');
-  if(window.parent===window&&!params.has('standalone')){
+  if(window.parent===window){
     const view=location.hash.slice(1);
     portal.hash=['program','vip','trips'].includes(view)?'transfers/'+view:'transfers';
     location.replace(portal.href);
@@ -14,7 +14,7 @@
     if(embedded)document.documentElement.classList.add('embedded');
     if(document.querySelector('.pin'))document.body.classList.add('transfer-gate');
     const style=document.createElement('link');
-    style.rel='stylesheet';style.href=new URL('portal.css?v=1',portal).href;document.head.append(style);
+    style.rel='stylesheet';style.href=new URL('portal.css?v=2',portal).href;document.head.append(style);
     if(!embedded){
       const link=document.createElement('a');link.className='portal-return';
       link.href=portal.href+'#transfers';link.textContent='Концерт, банкет и трансферы';
@@ -42,5 +42,4 @@
     });
     style.addEventListener('load',measure);measure();
   };
-  document.addEventListener('DOMContentLoaded',window.mountTransferPortal,{once:true});
 })();
