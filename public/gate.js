@@ -95,4 +95,6 @@
       enter(code);
     }
   });
+  // Autofill can finish while the deferred script is still downloading.
+  if(field.value)enter(field.value);
 })();
