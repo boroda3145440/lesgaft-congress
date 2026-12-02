@@ -6,6 +6,11 @@
   const dots = document.querySelector('#dots');
   const decoder = new TextDecoder();
   let busy = false;
+  const embedded=window.parent!==window&&new URLSearchParams(location.search).has('embedded');
+  function isPortal(){
+    try{return embedded&&parent.location.origin===location.origin&&parent.location.pathname.replace(/index\.html$/,'')===new URL('../lesgaft-seating/',location.href).pathname}
+    catch{return false}
+  }
 
   async function read(file) {
     const response = await fetch(new URL(file, location.href), {cache: 'no-store'});
@@ -22,7 +27,7 @@
     dots.querySelectorAll('.pin-dot').forEach((dot, i) => dot.classList.toggle('on', i < field.value.length));
   }
 
-  async function unlock(pin) {
+  async function unlock(pin,silent=false) {
     busy = true;
     gate.classList.add('busy');
     field.readOnly = true;
@@ -35,13 +40,16 @@
         {name:'AES-GCM', length:256}, false, ['decrypt']
       );
       const html = await decrypt(key, app);
+      if(isPortal())parent.postMessage({type:'congress-transfer-open',pin},location.origin);
       field.value = '';
       window.readCongressJourneys = async () => JSON.parse(await decrypt(key, await read('journeys.enc')));
+      const mountPortal=window.mountTransferPortal;
       document.open();
       document.write(html);
       document.close();
+      mountPortal?.();
     } catch (reason) {
-      prompt.textContent = reason.name === 'OperationError' ? 'Код не подошёл' : 'Ошибка загрузки. Введите код ещё раз.';
+      prompt.textContent = silent?'Введите код для трансферов':reason.name === 'OperationError' ? 'Код не подошёл' : 'Ошибка загрузки. Введите код ещё раз.';
       field.value = '';
       paint();
       dots.classList.add('shake');
@@ -62,6 +70,12 @@
   }
 
   field.addEventListener('input', () => enter(field.value));
+  if(isPortal()){
+    window.addEventListener('message',e=>{
+      if(e.origin===location.origin&&e.source===parent&&isPortal()&&e.data?.type==='congress-transfer-session'&&/^\d{4}$/.test(e.data.pin)&&!busy)void unlock(e.data.pin,true);
+    });
+    parent.postMessage({type:'congress-transfer-gate'},location.origin);
+  }
   for (const key of gate.querySelectorAll('[data-digit]')) {
     key.addEventListener('click', () => enter(field.value + key.dataset.digit));
   }
